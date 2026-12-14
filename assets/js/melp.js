@@ -2021,6 +2021,14 @@ class LetterViewer {
         // rig up entity tooltips
         jQuery('span.entity').each(function() {
             let entity = jQuery(this)
+            let entType = entity.data('entity_type')
+            let entIDs = entity.data('entity_id').split(/\s+/)
+
+            // First, populate the skeleton for each entity
+            let popupSkeleton = ``
+            entIDs.forEach(entID => {
+                popupSkeleton += `<div class="popup-entity" data-entity-type="${escapeAttr(entType)}" data-entity-id="${escapeAttr(entID)}"></div>`
+            })
 
             // A11y: the chips are <span>s, so make them real
             // keyboard stops that announce as toggling buttons
@@ -2037,28 +2045,36 @@ class LetterViewer {
                 trigger: 'click',
                 interactive: true,
                 allowHTML: true,
-                content: 'Loading...',
+                content: popupSkeleton,
                 onShow(instance) {
                     entity.attr('aria-expanded', 'true')
-                    let ent_key = `${entity.data('entity_type')}-${entity.data('entity_id')}`
-                    if (ent_key in sender.entities) sender.populate_entity_details(entity, instance)
-                    else {
-                        sender.melp.make_request(
-                            `/api/corpus/${sender.melp.corpus_id}/Entity/`,
-                            'GET',
-                            {f_xml_id: entity.data('entity_id'), f_entity_type: entity.data('entity_type')},
-                            function(data) {
-                                if (data.records && data.records.length) {
-                                    sender.entities[ent_key] = data.records[0]
-                                    sender.populate_entity_details(entity, instance)
+                    jQuery(instance.popper).find('.popup-entity:not([data-loaded="true"])').each(function() {
+                        let popupEntity = jQuery(this)
+                        let entType = popupEntity.data('entity-type')
+                        let entID = popupEntity.data('entity-id')
+                        let entKey = `${entType}-${entID}`
+
+                        if (entKey in sender.entities) sender.populate_entity_details(popupEntity)
+                        else {
+                            sender.melp.make_request(
+                                `/api/corpus/${sender.melp.corpus_id}/Entity/`,
+                                'GET',
+                                {f_xml_id: entID, f_entity_type: entType},
+                                function(data) {
+                                    if (data.records && data.records.length) {
+                                        sender.entities[entKey] = data.records[0]
+                                        sender.populate_entity_details(popupEntity)
+                                    }
                                 }
-                            }
-                        )
-                    }
+                            )
+                        }
+
+                        popupEntity.attr('data-loaded', 'true')
+                    })
                 },
                 onHide() {
                     entity.attr('aria-expanded', 'false')
-                }
+                },
             })
 
             // Enter/Space toggle the popup; Esc closes it and
@@ -2413,32 +2429,36 @@ class LetterViewer {
         // Image missing - could implement fallback UI here
     }
 
-    populate_entity_details(entity_tag, tooltip) {
-        let ent_key = `${entity_tag.data('entity_type')}-${entity_tag.data('entity_id')}`
-        if (ent_key in this.entities) {
-            let ent = this.entities[ent_key]
-            // Type modifier drives the label's color + icon (matches the
-            // hover palette of the entity span that was clicked). <strong>,
-            // not <label> — there's no form control here.
-            let ent_type = escapeAttr(entity_tag.data('entity_type'))
-            let content = `<strong class="entity-popup-label entity-popup-label--${ent_type}">${escapeHtml(ent.name)}</strong>`
+    populate_entity_details(popupEntity) {
+        let entType = popupEntity.data('entity-type')
+        let entID = popupEntity.data('entity-id')
+        let entKey = `${entType}-${entID}`
+        if (entKey in this.entities) {
+            let ent = this.entities[entKey]
 
-            if (ent.uris && ent.uris.length) {
-                content += `<div class="entity-popup-uris">`
-                ent.uris.forEach(uri => {
-                    content += `<a href="${escapeAttr(uri)}" target="_blank">${escapeHtml(uri)}</a><br />`
-                })
-                content += `</div>`
-            }
+            if (ent) {
+                // Type modifier drives the label's color + icon (matches the
+                // hover palette of the entity span that was clicked). <strong>,
+                // not <label> — there's no form control here.
+                let content = `<strong class="entity-popup-label entity-popup-label--${escapeAttr(entType)}">${escapeHtml(ent.name)}</strong>`
 
-            let search_url =`/letters/?${escapeAttr(entity_tag.data('entity_type'))}=${escapeAttr(entity_tag.data('entity_id'))}`
-            content += `
+                if (ent.uris && ent.uris.length) {
+                    content += `<div class="entity-popup-uris">`
+                    ent.uris.forEach(uri => {
+                        content += `<a href="${escapeAttr(uri)}" target="_blank">${escapeHtml(uri)}</a><br />`
+                    })
+                    content += `</div>`
+                }
+
+                let search_url =`/letters/?${encodeURIComponent(entType)}=${encodeURIComponent(entID)}`
+                content += `
                       <button type="button" onclick="window.open('${escapeAttr(search_url)}', '_blank')">
-                        Show letters with this ${escapeHtml(entity_tag.data('entity_type').toLowerCase())}<span class="visually-hidden"> (opens in new tab)</span>
+                        Show letters with this ${escapeHtml(entType.toLowerCase())}<span class="visually-hidden"> (opens in new tab)</span>
                       </button>
                 `
 
-            tooltip.setContent(content)
+                popupEntity.html(content)
+            }
         }
     }
 }

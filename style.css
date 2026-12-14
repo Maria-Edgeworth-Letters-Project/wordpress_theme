@@ -3183,6 +3183,13 @@ span.entity[data-entity_type=PERSON]:before {
     position: relative;
     top: 2px;
 }
+/* A chip referencing several people shows two icons. `space` places only
+   whole icons and spreads the leftover width between them, so the width
+   sets the gap: 2 × 11px icon + 3px. */
+span.entity[data-entity_type=PERSON][data-multiple=TRUE]:before {
+    width: 25px;
+    background-repeat: space;
+}
 
 span.entity[data-entity_type=PLACE] {
     background-color: #EAE1B8;
@@ -3211,6 +3218,11 @@ span.entity[data-entity_type=PLACE]:before {
     margin: 0 4px 0 8px;
     position: relative;
     top: 2px;
+}
+/* Two icons for several places; width = 2 × 10px icon + 3px gap. */
+span.entity[data-entity_type=PLACE][data-multiple=TRUE]:before {
+    width: 23px;
+    background-repeat: space;
 }
 
 span.entity[data-entity_type=WORK] {
@@ -3243,6 +3255,20 @@ span.entity[data-entity_type=WORK]:before {
     margin: 0 4px 0 8px;
     position: relative;
     top: 2px;
+}
+/* Two icons for several works. The bookmark fills its PNG edge to edge
+   and scales to ~9.2px wide, so width = 2 × 9.2px + ~3.6px gap. */
+span.entity[data-entity_type=WORK][data-multiple=TRUE]:before {
+    width: 22px;
+    mask-repeat: space;
+}
+
+.popup-entity { min-width: 200px; }
+
+/* When one chip references several entities, space each after the first
+   away from the one above it. */
+.popup-entity + .popup-entity {
+    margin-top: 24px;
 }
 
 span.addition {
